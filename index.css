@@ -331,12 +331,17 @@ section {
 
 #switchSortOrderOptions .sort-check {
     width: 16px;
+    height: 16px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-weight: 600;
     opacity: 0;
     flex-shrink: 0;
+    transition: opacity 0.25s ease-in-out;
+}
+
+#switchSortOrderOptions .sort-check svg {
+    stroke-width: 2.5;
 }
 
 #switchSortOrderOptions .sort-option.is-selected .sort-check {

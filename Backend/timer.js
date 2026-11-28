@@ -198,17 +198,22 @@ export function syncTimerBtns() {
     const hideDuringStage = stageKey === "INSPECTION" || stageKey === "TIMING";
     timerBtnsEl.classList.toggle("removed", hideDuringStage);
 
-    if (hasCompletedSolve) {
-        timerBtnsEl.style.opacity = "";
-    }
-
     const solves = normalizeSolvesWithIds(getSavedTimes());
     const recentSolve = lastCompletedSolveId
         ? solves.find((s) => s.id === lastCompletedSolveId) || null
         : null;
 
     if (!recentSolve) {
+        const wasTrackingRecentSolve = Boolean(lastCompletedSolveId);
         lastCompletedSolveId = null;
+        hasCompletedSolve = false;
+        timerBtnsEl.style.opacity = "0.25";
+
+        if (wasTrackingRecentSolve && stageKey === "READY" && timerTextEl) {
+            timerTextEl.textContent = "Ready";
+        }
+    } else if (hasCompletedSolve) {
+        timerBtnsEl.style.opacity = "";
     }
 
     const mod = String(recentSolve?.modification || "").toUpperCase();

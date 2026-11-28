@@ -79,7 +79,11 @@ function showPopup(message) {
         document.body.appendChild(popup);
     }
 
+    popup.classList.remove("visible");
     popup.textContent = message;
+
+    void popup.offsetWidth;
+
     popup.classList.add("visible");
 
     clearTimeout(popup._hideTimeout);

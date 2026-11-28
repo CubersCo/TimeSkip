@@ -1,6 +1,7 @@
 import { formatMs, getSolveTotalMs } from "./formatters.js";
 import { getSavedTimes, getStatsConfig, saveTimes, showSection } from "./storage.js";
 import { computeStatValue, STATS_BY_ID } from "./statsRegistry.js";
+import { normalizeSolvesWithIds, openDeleteConfirmPopup, toggleModification } from "./times.js";
 
 // --- Constants ---
 const HOLD_DELAY = 500;
@@ -29,6 +30,10 @@ const originalZenParentOpacity = zenParentEl ? zenParentEl.style.opacity : "";
 const fullscreenBtn = document.getElementById("fullscreenBtn");
 const installBtn = document.getElementById("install-btn");
 const settingsBtn = document.getElementById("settingsBtn");
+const timerBtnsEl = document.getElementById("timerBtns");
+const timerP2Btn = document.getElementById("timerP2");
+const timerDNFBtn = document.getElementById("timerDNF");
+const timerDelBtn = document.getElementById("timerDel");
 
 // --- Session Tracking ---
 function getSessionStart() {
@@ -53,6 +58,8 @@ let inspectionHoldTimeout = null;
 let inspectionReadyToStart = false;
 let timingInterval = null;
 let timingStartTime = 0;
+let hasCompletedSolve = false;
+let lastCompletedSolveId = null;
 
 // --- Data Model ---
 export class Time {
@@ -183,6 +190,32 @@ export function updateScrambleVisibility() {
 }
 
 // --- Timer & Stage Logic ---
+
+export function syncTimerBtns() {
+    if (!timerBtnsEl) return;
+
+    const stageKey = STAGE_ORDER[currentStageIndex];
+    const hideDuringStage = stageKey === "INSPECTION" || stageKey === "TIMING";
+    timerBtnsEl.classList.toggle("removed", hideDuringStage);
+
+    if (hasCompletedSolve) {
+        timerBtnsEl.style.opacity = "";
+    }
+
+    const solves = normalizeSolvesWithIds(getSavedTimes());
+    const recentSolve = lastCompletedSolveId
+        ? solves.find((s) => s.id === lastCompletedSolveId) || null
+        : null;
+
+    if (!recentSolve) {
+        lastCompletedSolveId = null;
+    }
+
+    const mod = String(recentSolve?.modification || "").toUpperCase();
+    timerP2Btn?.classList.toggle("tinted", Boolean(recentSolve && mod === "+2"));
+    timerDNFBtn?.classList.toggle("tinted", Boolean(recentSolve && mod === "DNF"));
+}
+
 function clearAllTimers() {
     clearInterval(inspectionInterval);
     cancelAnimationFrame(timingInterval);
@@ -203,6 +236,7 @@ function updateStageUI() {
     navEl.classList.toggle("removed", stageKey === "INSPECTION" || stageKey === "TIMING");
     updateScrambleVisibility();
     updateStatsVisibility();
+    syncTimerBtns();
 
     if (stageKey === "READY") {
         refreshScramble();
@@ -266,8 +300,13 @@ function handlePressDown() {
         const seconds = Math.floor((elapsedMs % 60_000) / 1000);
         const ms = Math.floor(elapsedMs % 1000);
 
+        const newSolve = new Time(ms, seconds, minutes, "3x3");
+        newSolve.id = `${newSolve.datetime}-${Math.random().toString(36).slice(2, 7)}`;
+        lastCompletedSolveId = newSolve.id;
+        hasCompletedSolve = true;
+
         const savedTimes = getSavedTimes();
-        savedTimes.push(new Time(ms, seconds, minutes, "3x3"));
+        savedTimes.push(newSolve);
         saveTimes(savedTimes);
 
         currentStageIndex = 0;
@@ -330,6 +369,36 @@ fullscreenBtn.addEventListener("click", () => {
 
 settingsBtn.addEventListener("click", () => showSection("settings"));
 
+function handleTimerModClick(targetMod) {
+    if (!hasCompletedSolve || !lastCompletedSolveId) return;
+    toggleModification(lastCompletedSolveId, targetMod);
+    syncTimerBtns();
+}
+
+timerP2Btn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    handleTimerModClick("+2");
+});
+
+timerDNFBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    handleTimerModClick("DNF");
+});
+
+timerDelBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!hasCompletedSolve || !lastCompletedSolveId) return;
+    const solves = normalizeSolvesWithIds(getSavedTimes());
+    const solve = solves.find((item) => item.id === lastCompletedSolveId);
+    if (solve) {
+        openDeleteConfirmPopup(solve);
+    }
+});
+
+window.addEventListener("timesUpdated", () => {
+    syncTimerBtns();
+});
+
 document.addEventListener("keydown", (e) => {
     if (e.code === "Space" && !e.repeat) {
         e.preventDefault();
@@ -345,11 +414,23 @@ document.addEventListener("keyup", (e) => {
 });
 
 document.addEventListener("touchstart", (e) => {
-    if (!e.target.closest("nav")) handlePressDown();
+    if (
+        !e.target.closest("nav") &&
+        !e.target.closest("#timerBtns") &&
+        !e.target.closest(".delete-confirm-popup")
+    ) {
+        handlePressDown();
+    }
 }, { passive: true });
 
 document.addEventListener("touchend", (e) => {
-    if (!e.target.closest("nav") || isPressed) handlePressUp();
+    const onIgnoredUi =
+        e.target.closest("nav") ||
+        e.target.closest("#timerBtns") ||
+        e.target.closest(".delete-confirm-popup");
+    if (!onIgnoredUi || isPressed) {
+        handlePressUp();
+    }
 }, { passive: true });
 
 document.addEventListener("touchcancel", handlePressUp, { passive: true });

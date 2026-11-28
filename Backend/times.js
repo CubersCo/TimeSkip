@@ -23,7 +23,7 @@ function getDisplayTotalMs(solve) {
     return isPlusTwo ? baseMs + 2000 : baseMs;
 }
 
-function normalizeSolvesWithIds(times) {
+export function normalizeSolvesWithIds(times) {
     let changed = false;
     const normalized = times.map((solve, idx) => {
         if (!solve.id) {
@@ -42,7 +42,7 @@ function normalizeSolvesWithIds(times) {
     return normalized;
 }
 
-function toggleModification(solveId, targetMod) {
+export function toggleModification(solveId, targetMod) {
     const times = normalizeSolvesWithIds(getSavedTimes());
     const solve = times.find((item) => item.id === solveId);
     if (!solve) return;
@@ -66,6 +66,7 @@ function deleteSolveById(solveId) {
     saveTimes(filtered);
     renderTimes();
     renderTimerStats();
+    window.dispatchEvent(new Event("timesUpdated"));
     showPopup("Deleted time");
 }
 
@@ -153,7 +154,7 @@ export function hideDeleteConfirmPopup() {
     }
 }
 
-function openDeleteConfirmPopup(solve) {
+export function openDeleteConfirmPopup(solve) {
     pendingDeleteSolveId = solve.id;
     const modal = getOrCreateDeleteConfirmPopup();
     const formattedTime = formatMs(getDisplayTotalMs(solve));

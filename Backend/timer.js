@@ -15,6 +15,7 @@ const SCRAMBLE_SIDES = ["U", "R", "F", "D", "L", "B"];
 const SCRAMBLE_MOVES = ["", "2", "'"];
 const SCRAMBLE_OPPOSITES = { U: "D", D: "U", R: "L", L: "R", F: "B", B: "F" };
 const SESSION_START_KEY = "timeskipSessionStart";
+const READY_STAGE_DELAY = 1000;
 
 // --- DOM Elements ---
 const timerSection = document.getElementById("timer");
@@ -60,6 +61,8 @@ let timingInterval = null;
 let timingStartTime = 0;
 let hasCompletedSolve = false;
 let lastCompletedSolveId = null;
+let readyDelayTimeout = null;
+let isDelayingReadyState = false;
 
 // --- Data Model ---
 export class Time {
@@ -88,6 +91,7 @@ const showStatsDuringZenPref = () => localStorage.getItem("showStatsDuringZen") 
 const showScramblePref = () => localStorage.getItem("showScramble") === "true";
 const isReadyStage = () => STAGE_ORDER[currentStageIndex] === "READY";
 const shouldShowStats = () => isReadyStage() && (!isZenMode || showStatsDuringZenPref());
+const delayReadyStatePref = () => localStorage.getItem("delayReadyState") === "true"
 
 // --- Zen Mode ---
 function applyZenMode() {
@@ -291,9 +295,22 @@ function advanceStage() {
     }
 }
 
+function clearReadyDelay() {
+    clearTimeout(readyDelayTimeout);
+    readyDelayTimeout = null;
+    isDelayingReadyState = false;
+}
+
+function enterReadyStage() {
+    clearReadyDelay();
+    currentStageIndex = 0;
+    isPressed = false;
+    updateStageUI();
+}
+
 // --- Input Handlers ---
 function handlePressDown() {
-    if (timerSection.classList.contains("removed")) return;
+    if (timerSection.classList.contains("removed") || isDelayingReadyState) return;
     const stageKey = STAGE_ORDER[currentStageIndex];
 
     if (stageKey === "TIMING") {
@@ -314,9 +331,17 @@ function handlePressDown() {
         savedTimes.push(newSolve);
         saveTimes(savedTimes);
 
-        currentStageIndex = 0;
         isPressed = false;
-        updateStageUI();
+
+        if (delayReadyStatePref()) {
+            isDelayingReadyState = true;
+            syncTimerBtns();
+            readyDelayTimeout = setTimeout(() => {
+                enterReadyStage();
+            }, READY_STAGE_DELAY);
+        } else {
+            enterReadyStage();
+        }
         return;
     }
 
@@ -336,7 +361,7 @@ function handlePressDown() {
 }
 
 function handlePressUp() {
-    if (timerSection.classList.contains("removed")) return;
+    if (timerSection.classList.contains("removed") || isDelayingReadyState) return;
     const stageKey = STAGE_ORDER[currentStageIndex];
     if (!isPressed && stageKey !== "TIMING") return;
 

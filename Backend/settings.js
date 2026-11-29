@@ -8,8 +8,10 @@ const settingsBackBtn = document.getElementById("settingsBackBtn");
 const showTimeSwitch = document.getElementById("showTimeDuringSolveSwitch");
 const showStatsDuringZenSwitch = document.getElementById("showStatsDuringZenSwitch");
 const showScrambleSwitch = document.getElementById("showScramble");
+const delayReadyStateSwitch = document.getElementById("delayReadyState");
 const scrambleSlider = document.querySelector("#scrambleLength input[type='range']");
 const sliderValueSpan = document.querySelector("#scrambleLength .slider-side");
+const scrambleSliderRow = scrambleSlider?.closest(".slider") || document.getElementById("scrambleLength");
 
 const selectSideTabs = document.querySelectorAll("#selectSide p");
 const statsListEl = document.getElementById("statsConfigList");
@@ -24,10 +26,16 @@ let statsConfig = getStatsConfig();
 showTimeSwitch.checked = localStorage.getItem("showTimeWhileSolving") === "true";
 showStatsDuringZenSwitch.checked = localStorage.getItem("showStatsDuringZen") === "true";
 showScrambleSwitch.checked = localStorage.getItem("showScramble") === "true";
+delayReadyStateSwitch.checked = localStorage.getItem("delayReadyState") === "true";
 
 const savedScrambleLength = localStorage.getItem("scrambleLength") || "20";
 scrambleSlider.value = savedScrambleLength;
 sliderValueSpan.textContent = savedScrambleLength;
+
+function syncScrambleSliderVisibility() {
+    if (!scrambleSliderRow) return;
+    scrambleSliderRow.classList.toggle("removed", !showScrambleSwitch.checked);
+}
 
 function commitAndSyncStats() {
     statsConfig = saveStatsConfig(statsConfig);
@@ -220,6 +228,11 @@ showStatsDuringZenSwitch.addEventListener("change", (e) => {
 
 showScrambleSwitch.addEventListener("change", (e) => {
     localStorage.setItem("showScramble", e.target.checked);
+    syncScrambleSliderVisibility();
+});
+
+delayReadyStateSwitch.addEventListener("change", (e) => {
+    localStorage.setItem("delayReadyState", e.target.checked);
 });
 
 scrambleSlider.addEventListener("input", (e) => {
@@ -229,6 +242,7 @@ scrambleSlider.addEventListener("input", (e) => {
 });
 
 settingsBtn?.addEventListener("click", () => {
+    syncScrambleSliderVisibility();
     renderStatsList();
 });
 
@@ -240,5 +254,6 @@ settingsBackBtn.addEventListener("click", () => {
 });
 
 // --- Initial Render ---
+syncScrambleSliderVisibility();
 renderStatsList();
 renderTimerStats();

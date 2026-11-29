@@ -62,7 +62,8 @@ let timingStartTime = 0;
 let hasCompletedSolve = false;
 let lastCompletedSolveId = null;
 let readyDelayTimeout = null;
-let isDelayingReadyState = false;
+let pendingInspectionAfterDelay = false;
+let readyCooldownUntil = 0;
 
 // --- Data Model ---
 export class Time {
@@ -91,7 +92,7 @@ const showStatsDuringZenPref = () => localStorage.getItem("showStatsDuringZen") 
 const showScramblePref = () => localStorage.getItem("showScramble") === "true";
 const isReadyStage = () => STAGE_ORDER[currentStageIndex] === "READY";
 const shouldShowStats = () => isReadyStage() && (!isZenMode || showStatsDuringZenPref());
-const delayReadyStatePref = () => localStorage.getItem("delayReadyState") === "true"
+const delayReadyStatePref = () => localStorage.getItem("delayReadyState") === "true";
 
 // --- Zen Mode ---
 function applyZenMode() {
@@ -225,6 +226,24 @@ export function syncTimerBtns() {
     timerDNFBtn?.classList.toggle("tinted", Boolean(recentSolve && mod === "DNF"));
 }
 
+function clearReadyDelay() {
+    clearTimeout(readyDelayTimeout);
+    readyDelayTimeout = null;
+    readyCooldownUntil = 0;
+}
+
+function startReadyDelay() {
+    clearReadyDelay();
+    readyDelayTimeout = setTimeout(() => {
+        readyDelayTimeout = null;
+        const shouldEnterInspection = pendingInspectionAfterDelay;
+        pendingInspectionAfterDelay = false;
+        if (shouldEnterInspection && !timerSection.classList.contains("removed") && isReadyStage()) {
+            advanceStage();
+        }
+    }, READY_STAGE_DELAY);
+}
+
 function clearAllTimers() {
     clearInterval(inspectionInterval);
     cancelAnimationFrame(timingInterval);
@@ -257,6 +276,7 @@ function updateStageUI() {
 
 function advanceStage() {
     clearAllTimers();
+    clearReadyDelay();
     currentStageIndex = (currentStageIndex + 1) % STAGE_ORDER.length;
     const stageKey = STAGE_ORDER[currentStageIndex];
 
@@ -295,27 +315,17 @@ function advanceStage() {
     }
 }
 
-function clearReadyDelay() {
-    clearTimeout(readyDelayTimeout);
-    readyDelayTimeout = null;
-    isDelayingReadyState = false;
-}
-
-function enterReadyStage() {
-    clearReadyDelay();
-    currentStageIndex = 0;
-    isPressed = false;
-    updateStageUI();
-}
-
 // --- Input Handlers ---
 function handlePressDown() {
-    if (timerSection.classList.contains("removed") || isDelayingReadyState) return;
+    if (timerSection.classList.contains("removed")) return;
+    if (performance.now() < readyCooldownUntil) return;
+
     const stageKey = STAGE_ORDER[currentStageIndex];
 
     if (stageKey === "TIMING") {
         const elapsedMs = performance.now() - timingStartTime;
         clearAllTimers();
+        clearReadyDelay();
         timerTextEl.textContent = formatMs(elapsedMs);
 
         const minutes = Math.floor(elapsedMs / 60_000);
@@ -331,16 +341,16 @@ function handlePressDown() {
         savedTimes.push(newSolve);
         saveTimes(savedTimes);
 
+        currentStageIndex = 0;
         isPressed = false;
+        updateStageUI();
 
         if (delayReadyStatePref()) {
-            isDelayingReadyState = true;
-            syncTimerBtns();
+            readyCooldownUntil = performance.now() + READY_STAGE_DELAY;
             readyDelayTimeout = setTimeout(() => {
-                enterReadyStage();
+                readyDelayTimeout = null;
+                readyCooldownUntil = 0;
             }, READY_STAGE_DELAY);
-        } else {
-            enterReadyStage();
         }
         return;
     }
@@ -361,7 +371,7 @@ function handlePressDown() {
 }
 
 function handlePressUp() {
-    if (timerSection.classList.contains("removed") || isDelayingReadyState) return;
+    if (timerSection.classList.contains("removed")) return;
     const stageKey = STAGE_ORDER[currentStageIndex];
     if (!isPressed && stageKey !== "TIMING") return;
 
@@ -466,4 +476,4 @@ document.addEventListener("touchend", (e) => {
 document.addEventListener("touchcancel", handlePressUp, { passive: true });
 
 // --- Init ---
-updateStageUI(); 
+updateStageUI();

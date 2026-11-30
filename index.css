@@ -125,9 +125,6 @@ section {
     margin-bottom: 0px !important;
 }
 
-/* #settings {
-    margin-bottom: 112px;
-} */
 
 #statsConfig {
     padding: 24px;
@@ -494,6 +491,11 @@ section {
 }
 
 @media (prefers-color-scheme: dark) {
+
+    .accessory-bar::after {
+        background: rgba(255, 255, 255, 0.10);
+    }
+
     #selectSide {
         background-color: #000000;
     }

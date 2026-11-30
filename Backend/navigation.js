@@ -5,6 +5,19 @@ const TAB_SECTIONS = ["times", "leaderboard", "graph", "profile"];
 const mainNav = document.querySelector("body > nav");
 const backBtns = document.querySelectorAll("body > nav #backBtn");
 
+function setUrlHash(sectionId) {
+    const baseUrl = `${window.location.pathname}${window.location.search}`;
+    const nextUrl = sectionId ? `${baseUrl}#${sectionId}` : baseUrl;
+    if (window.location.href !== new URL(nextUrl, window.location.origin).href) {
+        window.history.replaceState(null, "", nextUrl);
+    }
+}
+
+function getHashSection() {
+    const hash = window.location.hash.replace(/^#/, "").trim().toLowerCase();
+    return TAB_SECTIONS.includes(hash) ? hash : null;
+}
+
 function syncTabSelection(sectionId) {
     const targetIndex = TAB_SECTIONS.indexOf(sectionId);
     if (targetIndex === -1) return;
@@ -22,21 +35,38 @@ function syncTabSelection(sectionId) {
     });
 }
 
-export function openTabSection(sectionId) {
+export function openTabSection(sectionId, { updateHash = true } = {}) {
     if (!TAB_SECTIONS.includes(sectionId)) return;
 
     mainNav?.classList.remove("removed");
     syncTabSelection(sectionId);
     showSection(sectionId);
 
+    if (updateHash) {
+        setUrlHash(sectionId);
+    }
+
     if (sectionId === "times") {
         renderTimes();
     }
 }
 
-export function closeTabSection() {
+export function closeTabSection({ updateHash = true } = {}) {
     mainNav?.classList.add("removed");
     showSection("timer");
+
+    if (updateHash) {
+        setUrlHash(null);
+    }
+}
+
+function syncFromHash() {
+    const hashSection = getHashSection();
+    if (hashSection) {
+        openTabSection(hashSection, { updateHash: false });
+    } else if (!mainNav?.classList.contains("removed")) {
+        closeTabSection({ updateHash: false });
+    }
 }
 
 function bindTabBar(containerId) {
@@ -62,3 +92,7 @@ backBtns.forEach((btn) => {
         closeTabSection();
     });
 });
+
+window.addEventListener("hashchange", syncFromHash);
+
+syncFromHash();

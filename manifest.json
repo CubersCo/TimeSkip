@@ -454,10 +454,10 @@
     }
   ],
   "lang": "en",
-  "name": "PWATemplate",
+  "name": "TimeSkip",
   "orientation": "any",
   "scope": "./",
-  "short_name": "PWATemplate",
+  "short_name": "TimeSkip",
   "start_url": "./",
   "theme_color": "#000000"
 }
